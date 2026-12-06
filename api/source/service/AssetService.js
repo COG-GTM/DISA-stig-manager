@@ -76,7 +76,10 @@ exports.queryAssets = async function ({projections = [], filter = {}, grant = {}
           left join default_rev drStatusStats on (saStatusStats.benchmarkId = drStatusStats.benchmarkId and aStatusStats.collectionId = drStatusStats.collectionId)
           left join revision rStatusStats on drStatusStats.revId = rStatusStats.revId
         where
-          FIND_IN_SET(saStatusStats.saId, GROUP_CONCAT(sa.saId))
+          -- every saId in GROUP_CONCAT(sa.saId) belongs to this group's asset; MIN(sa.assetId) lets MySQL use IDX_ASSETID instead of scanning stig_asset_map per asset
+          -- (a plain a.assetId correlation returns empty stats when the cteAclEffective join is present, so the aggregate form is used)
+          saStatusStats.assetId = MIN(sa.assetId)
+          and FIND_IN_SET(saStatusStats.saId, GROUP_CONCAT(sa.saId))
         ) as "statusStats"`)
     }
 
